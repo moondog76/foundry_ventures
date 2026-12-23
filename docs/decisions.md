@@ -1201,3 +1201,23 @@ the list deliberately.
 **Reversal.** `isRedirectableHost` in `src/proxy.ts`. Nine tests in
 `tests/unit/proxy.test.ts` cover it, all built from the header shape a real
 server actually receives.
+
+---
+
+## D-041 — The production gate asks only for what the site contains
+
+**Date.** 2026-12-23
+
+**Decision.** The gate no longer asks for the five pitch variables, and asks for
+`DRAFT_MODE_SECRET` and `SANITY_WEBHOOK_SECRET` only when Sanity is connected.
+
+**Rationale.** D-036 deleted the pitch form, but the gate still required its
+secrets. Both CMS endpoints answer 404 without a CMS. The gate had therefore been
+red on every push for reasons nobody could act on, which hides a real failure.
+
+**Consequence.** The gate passes for the site as served, so `main` can require
+it. Policy mode, fixtures, canonical host, brand hashes and placeholder artwork
+are checked as before. No content was approved by this change.
+
+**Reversal.** None needed: the pitch check returns if pitch code does, and the CMS
+check returns when `SANITY_PROJECT_ID` and `SANITY_DATASET` are set.

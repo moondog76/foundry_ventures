@@ -411,14 +411,11 @@ navigation and the sitemap.
 
 ## I. Deployment configuration
 
-Not content, but on the same critical path — `pnpm content:gate` fails without
-these. Full descriptions are in `.env.example`.
+Not content, but on the same critical path. I4 and I5 apply only once Sanity is
+connected (D-041). Full descriptions are in `.env.example`.
 
 | #   | Item                                                                                                         | What is missing                                                                                                                                                                  | Owner                       |
 | --- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| I1  | `PITCH_RECIPIENTS`, `PITCH_ESCALATION_EMAIL`, `PITCH_FROM_EMAIL`, `RESEND_API_KEY`, `PITCH_FINGERPRINT_SALT` | Until all five are set, production `/pitch` renders the contact fallback instead of the form. Deciding _who_ receives pitches is a Foundry decision; wiring it is Engineering's. | Content owner + Engineering |
-| I2  | Durable pitch storage                                                                                        | The filesystem store is the dev/staging driver and is rejected on a serverless host, where the filesystem does not survive the request.                                          | Engineering                 |
-| I3  | `PITCH_MAINTENANCE_SECRET` + a scheduled call                                                                | Without the cron, the retention purge (D5) never runs and failed notifications are never retried.                                                                                | Engineering                 |
 | I4  | `DRAFT_MODE_SECRET`                                                                                          | Without it `/api/draft/enable` answers 404 and no one can preview unapproved content — which is how most of this list gets reviewed.                                             | Engineering                 |
 | I5  | `SANITY_WEBHOOK_SECRET`                                                                                      | Only relevant once Sanity is connected; without it published edits never invalidate the static pages.                                                                            | Engineering                 |
 | I6  | `FOUNDRY_ENFORCE_CANONICAL_HOST=1`                                                                           | Depends on E12.                                                                                                                                                                  | Engineering                 |

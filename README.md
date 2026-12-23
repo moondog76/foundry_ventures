@@ -103,7 +103,7 @@ src/
     integrity.ts        Record-level content integrity report
     adapters/           local (seed) and sanity, returning identical types
     seed/               The migrated dataset, with evidence attached
-  lib/                  brand, filters, pitch, seo, security, validation, analytics
+  lib/                  brand, filters, seo, security, analytics
   styles/               tokens.css, fonts.css, typography.css, global.css
   middleware.ts         Legacy 410/308 routing and canonical host normalisation
 scripts/                Node ESM gates and checks (no dependencies)
@@ -157,7 +157,6 @@ Grouped by what they unlock:
 | Policy    | `FOUNDRY_POLICY_MODE`, `FOUNDRY_ENFORCE_CANONICAL_HOST`, `FOUNDRY_INDEXABLE`                                                                                                                                                                            | Mode is inferred from `NODE_ENV`; no host normalisation              |
 | Preview   | `DRAFT_MODE_SECRET`                                                                                                                                                                                                                | `/api/draft/enable` answers 404 — no preview surface at all          |
 | CMS       | `SANITY_PROJECT_ID`, `SANITY_DATASET`, `SANITY_API_VERSION`, `SANITY_READ_TOKEN`, `SANITY_WEBHOOK_SECRET`                                                                                                                          | The local seed adapter is used; the revalidation webhook answers 404 |
-| Pitch     | `PITCH_RECIPIENTS`, `PITCH_ESCALATION_EMAIL`, `PITCH_FROM_EMAIL`, `RESEND_API_KEY`, `PITCH_FINGERPRINT_SALT`, `PITCH_STORE_DRIVER`, `PITCH_STORE_DIR`, `PITCH_RETENTION_DAYS`, `PITCH_REVIEW_URL_BASE`, `PITCH_MAINTENANCE_SECRET` | Production `/pitch` shows a contact fallback instead of the form     |
 | Test only | `FOUNDRY_CONTENT_FIXTURE`, `FOUNDRY_ALLOW_FIXTURES`                                                                                                                                                                                | —                                                                    |
 
 ---
@@ -209,11 +208,10 @@ Two halves, run together in CI, neither sufficient alone:
 | Command             | Checks                                                                                                                                                                                                   |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pnpm test`         | Record-level fields — which company is still `observed`, which paragraph is still unapproved, which placeholder image is still referenced. Needs the TypeScript content layer, so it runs inside Vitest. |
-| `pnpm content:gate` | Environment and assets — policy mode, fixture switches, canonical host, privileged secrets, pitch readiness, brand asset hashes, remaining placeholder artwork. Dependency-free Node ESM.                |
+| `pnpm content:gate` | Environment and assets — policy mode, fixture switches, canonical host, CMS secrets when a CMS is connected, brand asset hashes, remaining placeholder artwork. Dependency-free Node ESM.                |
 
 `pnpm content:gate` prints an itemised report and exits non-zero on any blocker.
-It is expected to fail today: the brand masters are not in the repository and the
-placeholder artwork is still in use. Both are launch decisions, not build errors.
+It passes for the live site, so a red gate on `main` is news (D-041).
 
 Secret _values_ are never printed — only whether a variable is usable — so the
 output is safe in a public CI log.
@@ -244,11 +242,6 @@ an empty string and is reported as missing, which is the intended behaviour.
 Any host that can run `next build` and `next start` on Node ≥ 20.9.
 `next start` binds `0.0.0.0` and honours the `PORT` the platform assigns.
 
-One platform-aware behaviour: the pitch readiness check rejects the filesystem
-submission store on hosts whose container disk is rebuilt on deploy — Vercel,
-Railway, Render, Fly.io and Heroku. Railway is durable only under a mounted
-volume, which the check recognises via `RAILWAY_VOLUME_MOUNT_PATH`.
-
 ### Railway
 
 `railway.json` pins the build and start commands so a deploy does not depend on
@@ -261,8 +254,7 @@ autodetection. Two variables decide what a Railway deploy actually serves:
 | `FOUNDRY_POLICY_MODE`            | unset (or `production`)           | Production policy renders only owner-approved fields, so the first deploy is deliberately sparse — see the top of this file. Set `preview` on a staging service to review the full migrated site. |
 
 A first deploy needs no other variables: the content layer falls back to the
-local seed adapter, and `/pitch` shows its contact fallback rather than a form it
-cannot deliver.
+local seed adapter.
 
 Before a production deploy:
 
@@ -271,11 +263,6 @@ Before a production deploy:
 3. `FOUNDRY_POLICY_MODE=production` and `FOUNDRY_ENFORCE_CANONICAL_HOST=1`.
 4. DNS and TLS cover both `www.foundryventures.ai` and the apex; the apex
    308-redirects to `www` in a single hop.
-5. Pitch pipeline configured with a durable store, or `/pitch` knowingly showing
-   the contact fallback.
-6. `PITCH_MAINTENANCE_SECRET` set **and** `POST /api/pitch/maintenance` on a
-   schedule — otherwise the retention purge promised in the privacy notice never
-   runs and failed pitch notifications are never retried.
 
 Security headers (CSP, `X-Content-Type-Options`, `Referrer-Policy`,
 `X-Frame-Options`, `Permissions-Policy`) are set in `next.config.ts`. **HSTS is

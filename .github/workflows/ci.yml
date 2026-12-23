@@ -7,11 +7,9 @@ name: CI
 #                    build and the end-to-end suite.
 #
 #   production-gate  runs only on main. It answers a different question: "may
-#                    this be served to the public?" That depends on content
-#                    approvals, licensed assets and runtime secrets, none of
-#                    which live in the repository. It is expected to fail until
-#                    those land — see docs/content-gaps.md. This is the job a
-#                    deploy should be required to pass.
+#                    this be served to the public?" It checks the
+#                    publication policy, brand assets and placeholder artwork,
+#                    and the CMS secrets when a CMS is connected.
 #
 # Nothing here reads a secret name that is not documented in .env.example.
 
@@ -143,21 +141,14 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
 
-      # Missing repository secrets arrive as empty strings, which the gate
-      # reports as "missing" — exactly the intended outcome.
+      # The live site has no CMS and no pitch form, so no secret is needed. If
+      # either comes back, the gate asks for its secrets again: add them here as
+      # repository secrets, together with the same variables on the host.
       - name: Content integrity gate
         run: node scripts/content-integrity.mjs
         env:
           FOUNDRY_POLICY_MODE: production
           FOUNDRY_ENFORCE_CANONICAL_HOST: "1"
-          DRAFT_MODE_SECRET: ${{ secrets.DRAFT_MODE_SECRET }}
-          SANITY_WEBHOOK_SECRET: ${{ secrets.SANITY_WEBHOOK_SECRET }}
-          PITCH_RECIPIENTS: ${{ secrets.PITCH_RECIPIENTS }}
-          PITCH_ESCALATION_EMAIL: ${{ secrets.PITCH_ESCALATION_EMAIL }}
-          PITCH_FROM_EMAIL: ${{ secrets.PITCH_FROM_EMAIL }}
-          PITCH_FINGERPRINT_SALT: ${{ secrets.PITCH_FINGERPRINT_SALT }}
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          PITCH_STORE_DRIVER: file
 
       # Runs even when the step above failed, so one run reports every blocker
       # rather than one per push.

@@ -133,17 +133,30 @@ function checkCanonicalHost() {
 
 /* ---------------------------------------------------- 4. Privileged secrets */
 
+/**
+ * Both endpoints serve the CMS: draft preview shows an editor unapproved CMS
+ * records, and the webhook refreshes pages after a CMS edit. Without a CMS the
+ * content changes by deploy, both endpoints answer 404, and there is nothing to
+ * configure. The condition is the one the Sanity adapter activates on.
+ */
 function checkPrivilegedSecrets() {
-  record("privileged-secrets", "Privileged endpoints are configured", [
-    requireSecret(
-      "DRAFT_MODE_SECRET",
-      "Without it /api/draft/enable answers 404 and no editor can review unapproved content before it is approved.",
-    ),
-    requireSecret(
-      "SANITY_WEBHOOK_SECRET",
-      "Without it POST /api/revalidate answers 404 and published edits never invalidate the static pages.",
-    ),
-  ]);
+  const usesCms = env("SANITY_PROJECT_ID") !== "" && env("SANITY_DATASET") !== "";
+  record(
+    "privileged-secrets",
+    "Privileged endpoints are configured",
+    usesCms
+      ? [
+          requireSecret(
+            "DRAFT_MODE_SECRET",
+            "Without it /api/draft/enable answers 404 and no editor can review unapproved content before it is approved.",
+          ),
+          requireSecret(
+            "SANITY_WEBHOOK_SECRET",
+            "Without it POST /api/revalidate answers 404 and published edits never invalidate the static pages.",
+          ),
+        ]
+      : [{ ok: true, label: "No CMS is connected, so draft preview and the webhook stay off" }],
+  );
 }
 
 /* --------------------------------------------------------- 5. Pitch pipeline */
@@ -155,6 +168,21 @@ function checkPrivilegedSecrets() {
  * form at runtime, and they must never disagree about what "ready" means.
  */
 function checkPitchPipeline() {
+  // Removed from the site by D-036. The check returns with the code, so a form
+  // can never go live without somewhere to deliver a submission.
+  const pitchPaths = [
+    "src/lib/pitch",
+    "src/app/(marketing)/pitch",
+    "src/app/pitch",
+    "src/app/api/pitch",
+  ];
+  if (!pitchPaths.some((dir) => existsSync(path.join(REPO_ROOT, dir)))) {
+    record("pitch", "Pitch conversion path can actually deliver a submission", [
+      { ok: true, label: "The site has no pitch form" },
+    ]);
+    return;
+  }
+
   /** @type {Line[]} */
   const lines = [];
 
